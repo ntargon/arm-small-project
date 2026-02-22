@@ -16,6 +16,7 @@ typedef struct {
 } Variable;
 
 static Variable variables[MAX_VARS];
+static int counter = 0;
 
 static void my_memcpy(char *dst, const char *src, int n) {
     for (int i = 0; i < n; i++) {
@@ -47,6 +48,20 @@ static int my_strncmp(const char *s1, const char *s2, int n) {
 
 static void handle_echo(const char *args) {
     uart_cmd_puts(args);
+    uart_cmd_putc('\n');
+}
+
+static void handle_count(void) {
+    counter++;
+    if (counter > 10) {
+        counter = 0;
+    }
+    if (counter >= 10) {
+        uart_cmd_putc('0' + (counter / 10));
+        uart_cmd_putc('0' + (counter % 10));
+    } else {
+        uart_cmd_putc('0' + counter);
+    }
     uart_cmd_putc('\n');
 }
 
@@ -124,7 +139,7 @@ static void handle_get(const char *args) {
 }
 
 static void handle_help(void) {
-    uart_cmd_puts("Commands: ECHO SET GET HELP\n");
+    uart_cmd_puts("Commands: ECHO SET GET COUNT HELP\n");
 }
 
 static void process_command(const char *cmd) {
@@ -151,6 +166,9 @@ static void process_command(const char *cmd) {
     }
     else if (my_strcmp(cmd, "HELP") == 0) {
         handle_help();
+    }
+    else if (my_strcmp(cmd, "COUNT") == 0) {
+        handle_count();
     }
     else {
         uart_cmd_puts("ERROR: Unknown command\n");

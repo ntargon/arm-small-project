@@ -44,6 +44,23 @@ class TestHelpCommand:
         assert "Commands:" in response
 
 
+class TestCountCommand:
+    def test_count_returns_1_on_first_call(self, cmd_client: CmdClient) -> None:
+        response = cmd_client.send_command("COUNT")
+        assert response == "1"
+
+    def test_count_increments_on_each_call(self, cmd_client: CmdClient) -> None:
+        assert cmd_client.send_command("COUNT") == "1"
+        assert cmd_client.send_command("COUNT") == "2"
+        assert cmd_client.send_command("COUNT") == "3"
+
+    def test_count_resets_to_0_after_10(self, cmd_client: CmdClient) -> None:
+        for _ in range(9):
+            cmd_client.send_command("COUNT")
+        assert cmd_client.send_command("COUNT") == "10"
+        assert cmd_client.send_command("COUNT") == "0"
+
+
 class TestInvalidCommand:
     def test_unknown_command_returns_error(self, cmd_client: CmdClient) -> None:
         response = cmd_client.send_command("UNKNOWN")
