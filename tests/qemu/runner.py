@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -12,19 +13,26 @@ class QemuRunner:
         self,
         elf_path: Path,
         qemu_cmd: str = "qemu-system-arm",
+        qemu_img: str = "qemu-img",
         machine: str = "xilinx-zynq-a9",
         timeout: float = 10.0,
         uart1_port: int = 5555,
+        monitor_port: int = 4444,
+        enable_snapshots: bool = False,
     ):
         self.elf_path = Path(elf_path)
         self.qemu_cmd = qemu_cmd
+        self.qemu_img = qemu_img
         self.machine = machine
         self.timeout = timeout
         self.uart1_port = uart1_port
+        self.monitor_port = monitor_port
+        self.enable_snapshots = enable_snapshots
         self._process: Optional[subprocess.Popen] = None
         self._output_buffer: list[str] = []
         self._reader_thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
+        self._disk_path: Optional[Path] = None
 
     @property
     def is_running(self) -> bool:
@@ -58,9 +66,25 @@ class QemuRunner:
             "stdio",
             "-serial",
             f"tcp::{self.uart1_port},server,nowait",
-            "-monitor",
-            "none",
         ]
+
+        if self.enable_snapshots:
+            self._disk_path = Path(tempfile.mktemp(suffix=".qcow2"))
+            subprocess.run(
+                [self.qemu_img, "create", "-f", "qcow2", str(self._disk_path), "64M"],
+                check=True,
+                capture_output=True,
+            )
+            cmd.extend(
+                [
+                    "-drive",
+                    f"file={self._disk_path},format=qcow2,if=sd",
+                    "-qmp",
+                    f"tcp::{self.monitor_port},server,nowait",
+                ]
+            )
+        else:
+            cmd.extend(["-monitor", "none"])
 
         self._process = subprocess.Popen(
             cmd,
@@ -90,6 +114,12 @@ class QemuRunner:
         if self._reader_thread:
             self._reader_thread.join(timeout=1)
             self._reader_thread = None
+        if self._disk_path and self._disk_path.exists():
+            try:
+                self._disk_path.unlink()
+            except Exception:
+                pass
+            self._disk_path = None
 
     def get_output(self) -> str:
         return "".join(self._output_buffer)
