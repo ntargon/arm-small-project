@@ -1,0 +1,17 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "GDB QEMU Cortex-A9",
+            "request": "launch",
+            "type": "cppdbg",
+            "program": "${workspaceRoot}/build/boot.elf",
+            "miDebuggerPath": "arm-none-eabi-gdb",
+            "miDebuggerServerAddress": "localhost:1234",
+            "stopAtEntry": true,
+            "cwd": "${workspaceRoot}",
+            "MIMode": "gdb",
+            "preLaunchTask": "start qemu"
+        }
+    ]
+}
