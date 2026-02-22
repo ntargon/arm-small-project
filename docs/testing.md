@@ -20,11 +20,14 @@ tests/
 ├── __init__.py
 ├── conftest.py          # pytest fixtures
 ├── test_uart.py         # UART出力テスト
-├── test_integration.py  # 統合テスト (将来用)
+├── test_cmd_server.py   # コマンドサーバーテスト (snapshot使用)
+├── test_snapshot.py     # QEMU snapshot機能テスト
 └── qemu/
     ├── __init__.py
     ├── runner.py        # QEMUプロセス管理
-    └── uart.py          # UART読み取り・パース
+    ├── uart.py          # UART読み取り・パース
+    ├── cmd_client.py    # コマンドクライアント
+    └── snapshot_client.py  # QEMU QMP snapshotクライアント
 ```
 
 ## 各ファイルの役割
@@ -33,14 +36,28 @@ tests/
 
 pytestのfixtureを定義。テスト実行時に自動的にロードされる。
 
-| Fixture | 説明 |
-|---------|------|
-| `load_env` | `.env`ファイルを読み込み、QEMUパスを設定 (session scope) |
-| `project_root` | プロジェクトルートのパス |
-| `elf_path` | テスト対象のELFファイルパス |
-| `qemu_cmd` | QEMUコマンドのパス |
-| `qemu_runner` | QEMURunnerインスタンス (setup/teardown自動化) |
-| `uart_reader` | UartReaderインスタンス |
+#### 基本Fixtures
+
+| Fixture | Scope | 説明 |
+|---------|-------|------|
+| `load_env` | session | `.env`ファイルを読み込み、QEMUパスを設定 |
+| `project_root` | session | プロジェクトルートのパス |
+| `elf_path` | session | テスト対象のELFファイルパス |
+| `qemu_cmd` | session | QEMUコマンドのパス |
+| `qemu_img` | session | qemu-imgコマンドのパス |
+| `qemu_runner` | function | QEMURunnerインスタンス (snapshot無効) |
+| `uart_reader` | function | UartReaderインスタンス |
+| `cmd_client` | function | CmdClientインスタンス |
+| `snapshot_client` | function | SnapshotClientインスタンス |
+
+#### Snapshot最適化Fixtures (高速テスト用)
+
+| Fixture | Scope | 説明 |
+|---------|-------|------|
+| `qemu_for_cmd_tests` | session | snapshot有効のQEMU (1回だけ起動) |
+| `snapshot_client_for_cmd` | session | 初期snapshot保存済みのSnapshotClient |
+| `cmd_client_fast` | session | 高速テスト用CmdClient |
+| `reset_cmd_state` | function | autouse: 各テスト前にsnapshotをrestore |
 
 ### `qemu/runner.py`
 
@@ -75,6 +92,31 @@ class UartReader:
     def read_all(timeout) -> UartOutput
     def read_until_pattern(pattern, timeout) -> UartOutput
     def wait_for_line(expected, timeout) -> Optional[str]
+```
+
+### `qemu/snapshot_client.py`
+
+QEMU Monitor Protocol (QMP) 経由でsnapshotを操作するクラス。
+
+```python
+class SnapshotClient:
+    def save_snapshot(tag) -> bool      # snapshotを保存
+    def load_snapshot(tag) -> bool      # snapshotを復元
+    def delete_snapshot(tag) -> bool    # snapshotを削除
+    def list_snapshots() -> list[SnapshotInfo]  # snapshot一覧
+    def pause_execution() -> bool       # VMを一時停止
+    def continue_execution() -> bool    # VMを再開
+```
+
+### `qemu/cmd_client.py`
+
+UART経由でコマンドを送信するクライアント。
+
+```python
+class CmdClient:
+    def connect() -> None               # 接続
+    def disconnect() -> None            # 切断
+    def send_command(cmd) -> str        # コマンド送信 & レスポンス取得
 ```
 
 ## テストの実行
@@ -133,6 +175,42 @@ def test_wait_for_line(self, uart_reader: UartReader) -> None:
     assert line is not None
 ```
 
+## Snapshotを使用した高速テスト
+
+QEMUのsnapshot機能を使用すると、テスト間でQEMUを再起動せずに状態をリセットできます。
+
+### 仕組み
+
+1. session scopeでQEMUを1回だけ起動
+2. 起動直後に初期状態のsnapshotを保存
+3. 各テスト前にsnapshotをrestoreして状態をリセット
+4. テスト実行時間を約60-70%短縮
+
+### 使用方法
+
+`cmd_client_fast` fixtureを使用するだけで自動的にsnapshot restoreが適用されます:
+
+```python
+class TestEchoCommand:
+    def test_echo_returns_same_text(self, cmd_client_fast: CmdClient) -> None:
+        response = cmd_client_fast.send_command("ECHO hello")
+        assert response == "hello"
+```
+
+### パフォーマンス比較
+
+| 項目 | 従来 (cmd_client) | 高速版 (cmd_client_fast) |
+|------|-------------------|--------------------------|
+| QEMU起動回数 | テスト数分 | 1回 |
+| 12テストの実行時間 | 約12-15秒 | 約3.5秒 |
+| 短縮率 | - | 60-70% |
+
+### 注意点
+
+- `cmd_client_fast`はsession scopeのため、テスト間で接続が維持される
+- 各テスト前に`reset_cmd_state` fixtureが自動的にsnapshotをrestore
+- テスト内で永続的な変更を行う場合、他のテストに影響しないようsnapshot restoreを確認
+
 ## 拡張性
 
 ### GDB接続の追加
@@ -158,9 +236,9 @@ tests/qemu/
 
 ### 新しいテストカテゴリ
 
-- `test_integration.py`: 統合テスト
-- `test_boot.py`: ブートシーケンステスト
-- `test_memory.py`: メモリ操作テスト
+- `test_cmd_server.py`: コマンドサーバーテスト (snapshot使用推奨)
+- `test_snapshot.py`: QEMU snapshot機能テスト
+- `test_uart.py`: UART出力テスト
 
 ## トラブルシューティング
 
