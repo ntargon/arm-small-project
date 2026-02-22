@@ -25,4 +25,5 @@ project(arm-cortex-a9-minimal C ASM)
 add_executable(app.elf
     src/startup.s
     src/main.c
+    src/uart.c
 )

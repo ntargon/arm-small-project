@@ -1,4 +1,8 @@
+#include "uart.h"
+
 int main(void) {
+    uart_init();
+    uart_puts("Hello World\n");
 
     int counter = 0;
     int x = 0;

@@ -13,7 +13,7 @@ $QEMU \
     -kernel $ELF_FILE \
     -S \
     -s \
-    -serial null \
+    -serial stdio \
     -monitor null \
     -nographic 
 
