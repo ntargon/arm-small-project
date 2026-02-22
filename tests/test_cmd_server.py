@@ -1,0 +1,54 @@
+import pytest
+
+from tests.qemu.cmd_client import CmdClient
+
+
+class TestEchoCommand:
+    def test_echo_returns_same_text(self, cmd_client: CmdClient) -> None:
+        response = cmd_client.send_command("ECHO hello")
+        assert response == "hello"
+
+    def test_echo_with_spaces(self, cmd_client: CmdClient) -> None:
+        response = cmd_client.send_command("ECHO hello world")
+        assert response == "hello world"
+
+    def test_echo_empty(self, cmd_client: CmdClient) -> None:
+        response = cmd_client.send_command("ECHO")
+        assert response == ""
+
+
+class TestSetGetCommand:
+    def test_set_and_get_single_variable(self, cmd_client: CmdClient) -> None:
+        cmd_client.send_command("SET foo=bar")
+        response = cmd_client.send_command("GET foo")
+        assert response == "foo=bar"
+
+    def test_set_overwrites_value(self, cmd_client: CmdClient) -> None:
+        cmd_client.send_command("SET key=value1")
+        cmd_client.send_command("SET key=value2")
+        response = cmd_client.send_command("GET key")
+        assert response == "key=value2"
+
+    def test_get_nonexistent_returns_error(self, cmd_client: CmdClient) -> None:
+        response = cmd_client.send_command("GET nonexistent")
+        assert "ERROR" in response
+
+
+class TestHelpCommand:
+    def test_help_returns_command_list(self, cmd_client: CmdClient) -> None:
+        response = cmd_client.send_command("HELP")
+        assert "ECHO" in response
+        assert "SET" in response
+        assert "GET" in response
+        assert "HELP" in response
+        assert "Commands:" in response
+
+
+class TestInvalidCommand:
+    def test_unknown_command_returns_error(self, cmd_client: CmdClient) -> None:
+        response = cmd_client.send_command("UNKNOWN")
+        assert "ERROR" in response
+
+    def test_malformed_set_returns_error(self, cmd_client: CmdClient) -> None:
+        response = cmd_client.send_command("SET invalid")
+        assert "ERROR" in response

@@ -1,24 +1,15 @@
 #include "uart.h"
+#include "uart_cmd.h"
+#include "cmd_server.h"
 
 int main(void) {
     uart_init();
     uart_puts("Hello World\n");
+    uart_puts("Command server starting on UART1...\n");
 
-    int counter = 0;
-    int x = 0;
-    x += 5;
-    x *= 2;
+    uart_cmd_init();
+    cmd_server_init();
+    cmd_server_run();
 
-
-    while (1) {
-        counter++;
-        if (counter * x == 100) {
-            break;
-        }
-    }
-
-    while (1) {
-        // Infinite loop to prevent the program from exiting
-    }
     return 0;
 }

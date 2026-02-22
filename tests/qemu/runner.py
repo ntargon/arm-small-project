@@ -14,11 +14,13 @@ class QemuRunner:
         qemu_cmd: str = "qemu-system-arm",
         machine: str = "xilinx-zynq-a9",
         timeout: float = 10.0,
+        uart1_port: int = 5555,
     ):
         self.elf_path = Path(elf_path)
         self.qemu_cmd = qemu_cmd
         self.machine = machine
         self.timeout = timeout
+        self.uart1_port = uart1_port
         self._process: Optional[subprocess.Popen] = None
         self._output_buffer: list[str] = []
         self._reader_thread: Optional[threading.Thread] = None
@@ -54,6 +56,8 @@ class QemuRunner:
             "-nographic",
             "-serial",
             "stdio",
+            "-serial",
+            f"tcp::{self.uart1_port},server,nowait",
             "-monitor",
             "none",
         ]

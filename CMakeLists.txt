@@ -26,4 +26,6 @@ add_executable(app.elf
     src/startup.s
     src/main.c
     src/uart.c
+    src/uart_cmd.c
+    src/cmd_server.c
 )

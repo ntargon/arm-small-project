@@ -7,6 +7,7 @@ from typing import Generator
 import pytest
 from dotenv import load_dotenv
 
+from tests.qemu.cmd_client import CmdClient
 from tests.qemu.runner import QemuRunner
 from tests.qemu.uart import UartReader
 
@@ -45,3 +46,11 @@ def qemu_runner(elf_path: Path, qemu_cmd: str) -> Generator[QemuRunner, None, No
 @pytest.fixture
 def uart_reader(qemu_runner: QemuRunner) -> UartReader:
     return UartReader(runner=qemu_runner)
+
+
+@pytest.fixture
+def cmd_client(qemu_runner: QemuRunner) -> Generator[CmdClient, None, None]:
+    client = CmdClient(port=qemu_runner.uart1_port)
+    client.connect()
+    yield client
+    client.disconnect()
