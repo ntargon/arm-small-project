@@ -1,0 +1,13 @@
+[project]
+name = "arm-cortex-a9-tests"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "pytest>=7.0",
+    "pytest-timeout>=2.0",
+    "python-dotenv>=1.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+timeout = 30
