@@ -5,10 +5,11 @@
             "name": "GDB QEMU Cortex-A9",
             "request": "launch",
             "type": "cppdbg",
-            "program": "${workspaceRoot}/build/boot.elf",
+            "program": "${workspaceRoot}/build/app.elf",
             "miDebuggerPath": "arm-none-eabi-gdb",
             "miDebuggerServerAddress": "localhost:1234",
-            "stopAtEntry": true,
+            "targetArchitecture": "arm",
+            "stopAtEntry": false,
             "cwd": "${workspaceRoot}",
             "MIMode": "gdb",
             "preLaunchTask": "start qemu"
