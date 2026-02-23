@@ -41,9 +41,45 @@ def qemu_img() -> str:
     return os.environ.get("QEMU_IMG", "qemu-img")
 
 
+@pytest.fixture(scope="session")
+def worker_port_offset(request: pytest.FixtureRequest) -> int:
+    workerinput = getattr(request.config, "workerinput", None)
+    if workerinput:
+        worker_id = workerinput.get("workerid", "master")
+    else:
+        worker_id = "master"
+
+    if worker_id.startswith("gw"):
+        return int(worker_id[2:])
+    return 0
+
+
+@pytest.fixture(scope="session")
+def qemu_runner_ports(worker_port_offset: int) -> tuple[int, int]:
+    return (40000 + worker_port_offset * 10, 40001 + worker_port_offset * 10)
+
+
+@pytest.fixture(scope="session")
+def qemu_snapshot_ports(worker_port_offset: int) -> tuple[int, int]:
+    return (50000 + worker_port_offset * 10, 50001 + worker_port_offset * 10)
+
+
+@pytest.fixture(scope="session")
+def qemu_cmd_test_ports(worker_port_offset: int) -> tuple[int, int]:
+    return (60000 + worker_port_offset * 10, 60001 + worker_port_offset * 10)
+
+
 @pytest.fixture
-def qemu_runner(elf_path: Path, qemu_cmd: str) -> Generator[QemuRunner, None, None]:
-    runner = QemuRunner(elf_path=elf_path, qemu_cmd=qemu_cmd)
+def qemu_runner(
+    elf_path: Path, qemu_cmd: str, qemu_runner_ports: tuple[int, int]
+) -> Generator[QemuRunner, None, None]:
+    uart_port, monitor_port = qemu_runner_ports
+    runner = QemuRunner(
+        elf_path=elf_path,
+        qemu_cmd=qemu_cmd,
+        uart1_port=uart_port,
+        monitor_port=monitor_port,
+    )
     runner.start()
     yield runner
     runner.stop()
@@ -51,10 +87,16 @@ def qemu_runner(elf_path: Path, qemu_cmd: str) -> Generator[QemuRunner, None, No
 
 @pytest.fixture
 def qemu_with_snapshots(
-    elf_path: Path, qemu_cmd: str, qemu_img: str
+    elf_path: Path, qemu_cmd: str, qemu_img: str, qemu_snapshot_ports: tuple[int, int]
 ) -> Generator[QemuRunner, None, None]:
+    uart_port, monitor_port = qemu_snapshot_ports
     runner = QemuRunner(
-        elf_path=elf_path, qemu_cmd=qemu_cmd, qemu_img=qemu_img, enable_snapshots=True
+        elf_path=elf_path,
+        qemu_cmd=qemu_cmd,
+        qemu_img=qemu_img,
+        enable_snapshots=True,
+        uart1_port=uart_port,
+        monitor_port=monitor_port,
     )
     runner.start()
     yield runner
@@ -96,15 +138,16 @@ def snapshot_client(
 
 @pytest.fixture(scope="session")
 def qemu_for_cmd_tests(
-    elf_path: Path, qemu_cmd: str, qemu_img: str
+    elf_path: Path, qemu_cmd: str, qemu_img: str, qemu_cmd_test_ports: tuple[int, int]
 ) -> Generator[QemuRunner, None, None]:
+    uart_port, monitor_port = qemu_cmd_test_ports
     runner = QemuRunner(
         elf_path=elf_path,
         qemu_cmd=qemu_cmd,
         qemu_img=qemu_img,
         enable_snapshots=True,
-        uart1_port=5556,
-        monitor_port=4445,
+        uart1_port=uart_port,
+        monitor_port=monitor_port,
     )
     runner.start()
     yield runner
