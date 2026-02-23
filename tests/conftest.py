@@ -67,6 +67,16 @@ def uart_reader(qemu_runner: QemuRunner) -> UartReader:
 
 
 @pytest.fixture
+def cmd_client_for_snapshot(
+    qemu_with_snapshots: QemuRunner,
+) -> Generator[CmdClient, None, None]:
+    client = CmdClient(port=qemu_with_snapshots.uart1_port)
+    client.connect()
+    yield client
+    client.disconnect()
+
+
+@pytest.fixture
 def cmd_client(qemu_runner: QemuRunner) -> Generator[CmdClient, None, None]:
     client = CmdClient(port=qemu_runner.uart1_port)
     client.connect()
